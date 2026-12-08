@@ -20,6 +20,10 @@ export interface ExpenseVM {
 type SortKey =
   | "date" | "createdAt" | "propertyAddress" | "description" | "subcategory" | "status" | "amount" | "receipt";
 
+type DateField = "date" | "createdAt";
+
+const money = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
 interface Column {
   key: SortKey;
   label: string;
@@ -67,6 +71,12 @@ export function ExpensesTable({
   const [sortKey, setSortKey] = useState<SortKey>("date");
   const [dir, setDir] = useState<"asc" | "desc">("desc");
 
+  // Date-range filter.
+  const [dateField, setDateField] = useState<DateField>("date");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const hasRange = Boolean(from || to);
+
   function clickHeader(col: Column) {
     if (col.key === sortKey) {
       setDir((d) => (d === "asc" ? "desc" : "asc"));
@@ -77,13 +87,55 @@ export function ExpensesTable({
     }
   }
 
+  const filtered = useMemo(() => {
+    if (!hasRange) return expenses;
+    return expenses.filter((e) => {
+      const d = dateField === "date" ? e.date : e.createdAt;
+      if (!d) return false; // an undated row can't fall inside a range
+      if (from && d < from) return false;
+      if (to && d > to) return false;
+      return true;
+    });
+  }, [expenses, dateField, from, to, hasRange]);
+
   const sorted = useMemo(() => {
     const mult = dir === "asc" ? 1 : -1;
     // Stable: fall back to id so equal keys keep a consistent order.
-    return [...expenses].sort((a, b) => compare(a, b, sortKey) * mult || a.id.localeCompare(b.id));
-  }, [expenses, sortKey, dir]);
+    return [...filtered].sort((a, b) => compare(a, b, sortKey) * mult || a.id.localeCompare(b.id));
+  }, [filtered, sortKey, dir]);
+
+  const total = useMemo(() => filtered.reduce((s, e) => s + Number(e.amount), 0), [filtered]);
 
   return (
+    <>
+      <div className="fd-filter">
+        <label className="fd-filter-field">
+          <span>Filter by</span>
+          <select value={dateField} onChange={(e) => setDateField(e.target.value as DateField)}>
+            <option value="date">Date of transaction</option>
+            <option value="createdAt">Date added</option>
+          </select>
+        </label>
+        <label className="fd-filter-field">
+          <span>From</span>
+          <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        <label className="fd-filter-field">
+          <span>To</span>
+          <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
+        </label>
+        {hasRange && (
+          <button type="button" className="fd-btn ghost sm" onClick={() => { setFrom(""); setTo(""); }}>
+            Clear
+          </button>
+        )}
+        <div className="fd-filter-summary">
+          {hasRange ? `${filtered.length} of ${expenses.length}` : `${expenses.length} expense${expenses.length === 1 ? "" : "s"}`}
+          {" · "}
+          <strong>{money(total)}</strong>
+        </div>
+      </div>
+
     <div className="fd-tw">
       <table className="fd-t">
         <thead>
@@ -111,7 +163,7 @@ export function ExpensesTable({
           {sorted.length === 0 && (
             <tr>
               <td colSpan={9} className="empty">
-                No expenses logged yet.
+                {hasRange ? "No expenses in that date range." : "No expenses logged yet."}
               </td>
             </tr>
           )}
@@ -121,5 +173,6 @@ export function ExpensesTable({
         </tbody>
       </table>
     </div>
+    </>
   );
 }

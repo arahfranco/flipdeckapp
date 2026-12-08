@@ -83,6 +83,18 @@
 .fd-stat .meta{font-size:11.5px;color:var(--ink-2);margin-top:4px;display:flex;align-items:center;gap:4px;}
 .pos{color:var(--pos);} .neg{color:var(--neg);}
 
+/* expenses filter bar */
+.fd-filter{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;
+  padding:0 0 14px;margin-bottom:4px;border-bottom:1px solid var(--rule);}
+.fd-filter-field{display:flex;flex-direction:column;gap:4px;}
+.fd-filter-field>span{font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;
+  color:var(--ink-3);font-weight:600;}
+.fd-filter-field select,.fd-filter-field input[type="date"]{font-size:13px;}
+.fd-filter-summary{margin-left:auto;align-self:center;font-size:12px;color:var(--ink-3);
+  font-family:'IBM Plex Mono',monospace;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.fd-filter-summary strong{color:var(--green);}
+@media (max-width:560px){.fd-filter-summary{margin-left:0;width:100%;}}
+
 /* tables */
 .fd-tw{overflow-x:auto;}
 .fd-t{width:100%;border-collapse:collapse;font-size:13px;min-width:640px;}
