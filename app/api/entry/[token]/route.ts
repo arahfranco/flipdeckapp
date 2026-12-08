@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { ALL_SUBS, EXPENSE_STATUS_LABELS } from "@/lib/constants";
 import { resolveEntryCompany } from "@/lib/entryLink";
 import { sendMail } from "@/lib/mailer";
+import { syncToGoogle } from "@/lib/sheetSync";
 import { env } from "@/lib/env";
 
 // Public, token-gated expense submission for the field team — NO login. The
@@ -60,12 +61,23 @@ export async function POST(req: Request, { params }: { params: { token: string }
     data: { propertyId, date, amount, description, subcategory, status, receiptUrl },
   });
 
-  // Notify — best-effort, never blocks or fails the submission.
-  try {
-    await notifyAlert({ submittedBy, propertyLabel, amount, description, subcategory, status, date, receiptUrl, appName: company.appName });
-  } catch (e) {
-    console.error("Entry-link notification failed", e);
-  }
+  // Notify + mirror to Google — both best-effort, neither blocks or fails the
+  // submission. Run them together so a slow sync doesn't delay the alert.
+  await Promise.allSettled([
+    notifyAlert({ submittedBy, propertyLabel, amount, description, subcategory, status, date, receiptUrl, appName: company.appName }).catch(
+      (e) => console.error("Entry-link notification failed", e),
+    ),
+    syncToGoogle({
+      date: date ? date.toISOString().slice(0, 10) : "",
+      loggedAt: new Date().toISOString(),
+      property: propertyLabel,
+      amount,
+      description,
+      subcategory,
+      status: EXPENSE_STATUS_LABELS[status],
+      receiptUrl: receiptUrl ?? "",
+    }).catch((e) => console.error("Entry-link Google sync failed", e)),
+  ]);
 
   return NextResponse.json({ ok: true });
 }
